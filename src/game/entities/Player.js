@@ -56,13 +56,15 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
       const down = this.cursors.down.isDown || this.keys.down.isDown;
 
       // Check proximity to any environmental ladder
+      // Player feet sit at (this.y + 48), so allow climbing until feet clear lad.yTop
       let nearLadder = null;
       if (this.scene.ladders && this.scene.ladders.length > 0) {
         for (let i = 0; i < this.scene.ladders.length; i++) {
           const lad = this.scene.ladders[i];
           const dx = Math.abs(this.x - lad.x);
-          const inYRange = this.y >= lad.yTop - 24 && this.y <= lad.yBottom + 20;
-          if (dx < 26 && inYRange) {
+          const feetY = this.y + 48;
+          const inYRange = feetY >= lad.yTop - 16 && this.y - 16 <= lad.yBottom + 12;
+          if (dx < 28 && inYRange) {
             nearLadder = lad;
             break;
           }
@@ -77,10 +79,17 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
         this.body.setAllowGravity(false);
         this.x = Phaser.Math.Linear(this.x, nearLadder.x, 0.15);
 
+        const topDismountY = nearLadder.yTop - 48;
         if (up) {
-          this.body.setVelocityY(-160);
-        } else if (down && this.y < nearLadder.yBottom - 10) {
-          this.body.setVelocityY(160);
+          if (this.y > topDismountY) {
+            this.body.setVelocityY(-165);
+          } else {
+            // Hold feet cleanly aligned with top platform so player can step sideways onto it
+            this.y = topDismountY;
+            this.body.setVelocityY(0);
+          }
+        } else if (down && this.y + 48 < nearLadder.yBottom - 6) {
+          this.body.setVelocityY(165);
         } else {
           this.body.setVelocityY(0);
         }

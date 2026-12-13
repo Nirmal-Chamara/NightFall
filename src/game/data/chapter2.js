@@ -22,11 +22,12 @@ export const puzzleConfig = {
 
   // Area 2: Sluice Basin & Drainage Wheel
   sluiceBasin: {
-    catwalk: { x: 1040, y: 824, width: 220, height: 16 },
-    valveWheel: { x: 1040, y: 792 },
+    ladder: { x: 874, yTop: 788, yBottom: 880 },
+    catwalk: { x: 1010, y: 796, width: 220, height: 16 },
+    valveWheel: { x: 1010, y: 760 },
     waterHighY: 810,
     waterLowY: 870,
-    waterStartX: 760,
+    waterStartX: 900,
     waterEndX: 1520,
     pipeBulkhead: { x: 1440, y: 780, width: 44, height: 100 },
     steppingBlocks: [
@@ -37,40 +38,40 @@ export const puzzleConfig = {
 
   // Area 3: Submerged Generator Bay & Floating Crate
   generatorBay: {
-    ladder: { x: 1610, yTop: 728, yBottom: 880 },
+    ladder: { x: 1574, yTop: 720, yBottom: 880 },
     upperGantry: { x: 1720, y: 728, width: 240, height: 16 },
     crate: {
       id: "crate_bay",
       x: 1720,
-      y: 704,
+      y: 696,
       width: 48,
       height: 48,
     },
     pit: { x: 1840, width: 320, y: 840 },
     floatingSpot: { x: 2000, y: 856 },
-    exitCatwalk: { x: 2260, y: 840, width: 180, height: 16 },
+    exitCatwalk: { x: 2240, y: 840, width: 200, height: 16 },
   },
 
   // Area 4: Electrified Sump & Circuit Isolation
   electricSump: {
     sumpWater: { x: 2740, width: 360, y: 854, height: 26 },
     danglingCable: { x: 2920, y: 640, length: 190 },
-    ladder: { x: 2600, yTop: 708, yBottom: 880 },
+    ladder: { x: 2580, yTop: 700, yBottom: 880 },
     upperCatwalk: { x: 2740, y: 708, width: 260, height: 16 },
     switch: {
       id: "switch_isolator",
       x: 2740,
       y: 678,
     },
-    safeResetX: 2710,
+    safeResetX: 2680,
   },
 
   // Area 5: Echoing Aqueduct & Acoustic Wanderer Patrol
   acousticYard: {
     wanderer: { x: 3820, y: 845, minX: 3660, maxX: 4080 },
     pipeLadders: [
-      { x: 3480, yTop: 720, yBottom: 880 },
-      { x: 4120, yTop: 720, yBottom: 880 },
+      { x: 3468, yTop: 713, yBottom: 880 },
+      { x: 4096, yTop: 713, yBottom: 880 },
     ],
     overheadPipes: [
       { x: 3560, y: 720, width: 130, height: 14 },

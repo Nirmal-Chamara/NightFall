@@ -18,6 +18,8 @@ export default class InspectableProp extends Phaser.GameObjects.Container {
     super(scene, x, y);
 
     this.promptText = config.promptText || "Inspect";
+    this.getPromptTextFn = typeof config.getPromptText === "function" ? config.getPromptText : null;
+    this.customCanInteract = typeof config.canInteract === "function" ? config.canInteract : null;
     this.dialogueKey = config.dialogueKey || null;
     this.range = config.range || 76;
     this.onInteract = config.onInteract || null;
@@ -49,6 +51,9 @@ export default class InspectableProp extends Phaser.GameObjects.Container {
   canInteract(player) {
     if (!this.enabled) return false;
     if (this.scene.dialogueSystem && this.scene.dialogueSystem.isOpen) return false;
+    if (this.customCanInteract) {
+      return Boolean(this.customCanInteract(player));
+    }
     const dist = Phaser.Math.Distance.Between(player.x, player.y, this.x, this.y);
     return dist <= this.range;
   }
@@ -76,6 +81,9 @@ export default class InspectableProp extends Phaser.GameObjects.Container {
   }
 
   getInteractionText() {
+    if (this.getPromptTextFn) {
+      return this.getPromptTextFn();
+    }
     return this.promptText;
   }
 

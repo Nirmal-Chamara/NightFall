@@ -25,6 +25,7 @@ export default class Chapter2Scene extends Phaser.Scene {
   }
 
   create() {
+    this._destroyed = false;
     this.physics.world.setBounds(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
 
     // Camera initial setup & fade-in (industrial deep slate, not pitch black)
@@ -37,6 +38,13 @@ export default class Chapter2Scene extends Phaser.Scene {
     this.isResetting = false;
     this.checkpoint = { x: puzzleConfig.viaductDescent.startPos.x, y: puzzleConfig.viaductDescent.startPos.y };
     this.currentZone = "Viaduct Descent";
+    this.visitedAreas = {
+      bay: false,
+      sump: false,
+      aqueduct: false,
+      pump: false,
+      cabin: false,
+    };
 
     // Puzzle State
     this.chapterState = {
@@ -146,6 +154,10 @@ export default class Chapter2Scene extends Phaser.Scene {
 
     this.events.on("wanderer:detected", () => {
       this.handleWandererDetected();
+    });
+
+    this.events.once("shutdown", () => {
+      this.destroy();
     });
 
     // Keybindings for completion screen
@@ -394,20 +406,25 @@ export default class Chapter2Scene extends Phaser.Scene {
     this.physics.add.existing(catwalkPlatform, true);
     this.solidPlatforms.add(catwalkPlatform);
 
-    // Catwalk access ladder
-    this.createLadder(cw.x - cw.width / 2 + 16, cw.y, GROUND_TOP);
+    // Catwalk access ladder (placed cleanly outside catwalk left edge)
+    const lad = cfg.ladder;
+    this.createLadder(lad.x, lad.yTop, lad.yBottom);
 
-    // Manual Sluice Wheel visual
-    const wheel = this.add.circle(cfg.valveWheel.x, cfg.valveWheel.y, 18, 0x242e39).setStrokeStyle(3, 0xd9a441).setDepth(2);
-    const spoke1 = this.add.line(0, 0, cfg.valveWheel.x - 14, cfg.valveWheel.y, cfg.valveWheel.x + 14, cfg.valveWheel.y, 0xd9a441).setDepth(2);
-    const spoke2 = this.add.line(0, 0, cfg.valveWheel.x, cfg.valveWheel.y - 14, cfg.valveWheel.x, cfg.valveWheel.y + 14, 0xd9a441).setDepth(2);
-    this.sluiceWheelGroup = [wheel, spoke1, spoke2];
+    // Manual Sluice Wheel visual (container pivots cleanly in place)
+    const wheelContainer = this.add.container(cfg.valveWheel.x, cfg.valveWheel.y).setDepth(2);
+    const wheel = this.add.circle(0, 0, 18, 0x242e39).setStrokeStyle(3, 0xd9a441);
+    const spoke1 = this.add.rectangle(0, 0, 28, 3, 0xd9a441);
+    const spoke2 = this.add.rectangle(0, 0, 3, 28, 0xd9a441);
+    wheelContainer.add([wheel, spoke1, spoke2]);
+    this.sluiceWheelGroup = [wheelContainer];
 
-    // High water basin rectangle (initially high)
+    // High water basin rectangle (initially high unless already drained in save)
     const waterW = cfg.waterEndX - cfg.waterStartX;
-    const waterInitialH = GROUND_TOP - cfg.waterHighY;
+    const isDrained = Boolean(this.chapterState.sluiceDrained);
+    const waterTopY = isDrained ? cfg.waterLowY : cfg.waterHighY;
+    const waterInitialH = GROUND_TOP - waterTopY;
     this.sluiceWater = this.add
-      .rectangle(cfg.waterStartX + waterW / 2, cfg.waterHighY + waterInitialH / 2, waterW, waterInitialH, 0x0e2630, 0.75)
+      .rectangle(cfg.waterStartX + waterW / 2, waterTopY + waterInitialH / 2, waterW, waterInitialH, 0x0e2630, 0.75)
       .setDepth(2);
 
     // Low ceiling pipe bulkhead at x = 1440 (blocks player when water is high)
@@ -415,6 +432,10 @@ export default class Chapter2Scene extends Phaser.Scene {
     this.pipeBulkhead.setStrokeStyle(2, 0x2c3b4d);
     this.physics.add.existing(this.pipeBulkhead, true);
     this.roomWalls.add(this.pipeBulkhead);
+    if (isDrained && this.pipeBulkhead.body) {
+      this.pipeBulkhead.body.enable = false;
+      this.pipeBulkhead.setAlpha(0.4);
+    }
 
     // Submerged concrete stepping blocks (become accessible when water drains)
     this.sluiceBlocks = [];
@@ -459,17 +480,35 @@ export default class Chapter2Scene extends Phaser.Scene {
       .rectangle(pitCenterX, GROUND_TOP - 15, pitW, 30, 0x091c24, 0.85)
       .setDepth(2);
 
-    // Watertight crate starting on upper gantry
-    this.bayCrate = new Crate(this, cfg.crate.x, cfg.crate.y, cfg.crate.width, cfg.crate.height, {
-      floorY: cfg.crate.y,
+    // Watertight crate starting on upper gantry (or already floated in saved state)
+    const crateFloated = Boolean(this.chapterState.crateFloated);
+    const initialCratePos = crateFloated ? cfg.floatingSpot : cfg.crate;
+    this.bayCrate = new Crate(this, initialCratePos.x, initialCratePos.y, cfg.crate.width, cfg.crate.height, {
+      floorY: initialCratePos.y,
       minX: 1610,
       maxX: 1880,
     });
-    this.bayCrate.floorY = cfg.crate.y;
-    this.bayCrate.setPosition(cfg.crate.x, cfg.crate.y);
+    this.bayCrate.floorY = initialCratePos.y;
+    this.bayCrate.setPosition(initialCratePos.x, initialCratePos.y);
 
-    // Custom crate pushing physics for upper gantry
-    this.physics.add.collider(this.bayCrate, upperGantryPlat);
+    if (crateFloated) {
+      this.bayCrate.enabled = false;
+      if (this.bayCrate.body) {
+        this.bayCrate.body.setImmovable(true);
+        this.bayCrate.body.moves = false;
+      }
+      this.tweens.add({
+        targets: this.bayCrate,
+        y: cfg.floatingSpot.y + 4,
+        duration: 900,
+        yoyo: true,
+        repeat: -1,
+        ease: "Sine.easeInOut",
+      });
+    } else {
+      // Custom crate pushing physics for upper gantry
+      this.physics.add.collider(this.bayCrate, upperGantryPlat);
+    }
 
     // Right exit catwalk across the pit
     const eg = cfg.exitCatwalk;
@@ -501,6 +540,9 @@ export default class Chapter2Scene extends Phaser.Scene {
     const dc = cfg.danglingCable;
     this.cableLine = this.add.line(0, 0, dc.x, dc.y, dc.x, dc.y + dc.length, 0x222e3b).setLineWidth(3).setDepth(1);
     this.sparkGlow = this.add.circle(dc.x, dc.y + dc.length, 12, 0x38bdf8, 0.8).setDepth(3);
+    if (this.chapterState.circuitIsolated) {
+      this.sparkGlow.setVisible(false);
+    }
 
     // Spark particle effect loop
     this.sparkTimer = this.time.addEvent({
@@ -540,6 +582,9 @@ export default class Chapter2Scene extends Phaser.Scene {
       actionPrompt: "Pull circuit isolator lever",
       activatedPrompt: "Feeder #4 isolated",
     });
+    if (this.chapterState.circuitIsolated) {
+      this.isolatorSwitch.setRestoredState(true, true);
+    }
 
     // Dead lamps
     this.createBrokenBulb(2700, 500);
@@ -612,18 +657,27 @@ export default class Chapter2Scene extends Phaser.Scene {
     // Pressure Gauge Box
     const gaugeBox = this.add.rectangle(cfg.pressureGauge.x, cfg.pressureGauge.y, 36, 44, 0x141b22).setDepth(1);
     gaugeBox.setStrokeStyle(1, 0x384a5e);
-    this.gaugeNeedle = this.add.line(0, 0, cfg.pressureGauge.x, cfg.pressureGauge.y, cfg.pressureGauge.x + 8, cfg.pressureGauge.y - 8, 0xd94441).setLineWidth(2).setDepth(2);
+    this.gaugeNeedle = this.add
+      .rectangle(cfg.pressureGauge.x, cfg.pressureGauge.y, 12, 2, 0xd94441)
+      .setOrigin(0, 0.5)
+      .setAngle(this.chapterState.pumpStarted ? -35 : -140)
+      .setDepth(2);
 
     // Hydraulic Floodgate 07
+    const isGateOpen = Boolean(this.chapterState.floodgateOpen || this.chapterState.pumpStarted);
     this.floodgate = new Door(this, cfg.floodgate.x, cfg.floodgate.y, {
       id: cfg.floodgate.id,
       label: cfg.floodgate.label,
       width: cfg.floodgate.width,
       height: cfg.floodgate.height,
       requiredSwitch: "pump_started",
-      locked: true,
+      locked: !isGateOpen,
       interactionText: "Floodgate 07 locked (0 Bar Hydraulic Pressure)",
     });
+    if (isGateOpen) {
+      this.floodgate.unlock();
+      this.floodgate.open();
+    }
 
     // Single battery diode on pump station
     const diode = this.add.circle(4420, 810, 3, 0xd9a441).setDepth(1);
@@ -783,9 +837,13 @@ export default class Chapter2Scene extends Phaser.Scene {
         }
 
         this.propSluiceWheel.enabled = false;
+        this.saveGame();
         this.objectiveSystem.setObjective("C2_CROSS_BAY");
       },
     });
+    if (this.chapterState.sluiceDrained) {
+      this.propSluiceWheel.enabled = false;
+    }
     this.interactionSystem.register(this.propSluiceWheel);
 
     // 3. Watertight Crate on Upper Gantry (Area 3)
@@ -804,6 +862,7 @@ export default class Chapter2Scene extends Phaser.Scene {
         if (this.sparkTimer) this.sparkTimer.remove(false);
 
         this.dialogueSystem.start("C2_CIRCUIT_CUT", () => {
+          this.saveGame();
           this.objectiveSystem.setObjective("C2_ACOUSTIC_EVASION");
         });
       }
@@ -825,12 +884,16 @@ export default class Chapter2Scene extends Phaser.Scene {
           this.wanderer.distract(3660, 4000);
         }
         this.propDistraction.enabled = false;
+        this.saveGame();
       },
       visualFn: (cont) => {
         const wrench = this.add.rectangle(0, 0, 22, 6, 0x47596e).setStrokeStyle(1, 0x687d96);
         cont.add(wrench);
       },
     });
+    if (this.chapterState.acousticDistracted) {
+      this.propDistraction.enabled = false;
+    }
     this.interactionSystem.register(this.propDistraction);
 
     // Cover spots
@@ -846,23 +909,34 @@ export default class Chapter2Scene extends Phaser.Scene {
         this.storySystem.setFlag(STORY_FLAGS.C2_DIESEL_VALVE_OPEN);
         this.soundSystem?.playLever();
         this.propFuelValve.enabled = false;
+        this.saveGame();
       },
       visualFn: (cont) => {
         const valve = this.add.circle(0, 0, 10, 0xb8860b).setStrokeStyle(2, 0xd9a441);
         cont.add(valve);
       },
     });
+    if (this.chapterState.dieselValveOpen) {
+      this.propFuelValve.enabled = false;
+    }
     this.interactionSystem.register(this.propFuelValve);
 
     // 7. Diesel Flywheel Starter (Area 6)
     this.propFlywheel = new InspectableProp(this, cfgA6.flywheelStarter.x, cfgA6.flywheelStarter.y, {
       promptText: "Crank manual flywheel starter",
-      dialogueKey: "C2_PUMP_STARTED",
+      getPromptText: () =>
+        this.chapterState.dieselValveOpen
+          ? "Crank manual flywheel starter"
+          : "Flywheel dry (Open diesel petcock first)",
       canInteract: (player) => {
-        if (!this.chapterState.dieselValveOpen) return false;
-        return Math.abs(player.x - cfgA6.flywheelStarter.x) < 56;
+        if (this.chapterState.pumpStarted) return false;
+        return Math.abs(player.x - cfgA6.flywheelStarter.x) < 56 && Math.abs(player.y - cfgA6.flywheelStarter.y) < 56;
       },
       onInteract: () => {
+        if (!this.chapterState.dieselValveOpen) {
+          this.dialogueSystem.start("C2_PUMP_STATION_ARRIVED");
+          return;
+        }
         if (this.chapterState.pumpStarted) return;
         this.chapterState.pumpStarted = true;
         this.storySystem.setFlag(STORY_FLAGS.C2_DIESEL_PUMP_STARTED);
@@ -872,20 +946,21 @@ export default class Chapter2Scene extends Phaser.Scene {
         if (this.gaugeNeedle) {
           this.tweens.add({
             targets: this.gaugeNeedle,
-            angle: 90,
+            angle: -35,
             duration: 800,
             ease: "Quad.easeOut",
           });
         }
 
         // Lift Floodgate 07
-        this.time.delayedCall(900, () => {
+        this.dialogueSystem.start("C2_PUMP_STARTED", () => {
           this.soundSystem?.playGateHydraulic();
           this.floodgate.unlock();
           this.floodgate.open();
           this.chapterState.floodgateOpen = true;
           this.storySystem.setFlag(STORY_FLAGS.C2_FLOODGATE_OPEN);
           this.objectiveSystem.setObjective("C2_MEET_ROWAN");
+          this.saveGame();
         });
 
         this.propFlywheel.enabled = false;
@@ -895,6 +970,9 @@ export default class Chapter2Scene extends Phaser.Scene {
         cont.add(flywheel);
       },
     });
+    if (this.chapterState.pumpStarted) {
+      this.propFlywheel.enabled = false;
+    }
     this.interactionSystem.register(this.propFlywheel);
 
     // 8. Rowan's Intercom Console (Area 7)
@@ -1119,20 +1197,55 @@ export default class Chapter2Scene extends Phaser.Scene {
       this.playerGlow.setPosition(this.player.x, this.player.y - 10);
     }
 
-    // Checkpoint updates per area
+    // Area arrival narrative & objective beats + checkpoints
     const px = this.player.x;
+    const feetY = this.player.body ? this.player.body.bottom : this.player.y + 48;
+
     if (px > 760 && this.checkpoint.x < 700) {
       this.checkpoint = { x: 780, y: GROUND_TOP - 60 };
       this.saveGame();
+    } else if (px >= 1580 && !this.visitedAreas.bay) {
+      this.visitedAreas.bay = true;
+      this.objectiveSystem.setObjective("C2_CROSS_BAY");
+      if (!this.dialogueSystem.isOpen && !this.chapterState.crateFloated) {
+        this.dialogueSystem.start("C2_GENERATOR_BAY_LOOK");
+      }
     } else if (px > 2480 && this.checkpoint.x < 2400) {
       this.checkpoint = { x: 2520, y: GROUND_TOP - 60 };
       this.saveGame();
+      if (!this.visitedAreas.sump) {
+        this.visitedAreas.sump = true;
+        this.objectiveSystem.setObjective("C2_ISOLATE_CIRCUIT");
+        if (!this.dialogueSystem.isOpen && !this.chapterState.circuitIsolated) {
+          this.dialogueSystem.start("C2_ELECTRIC_WARNING");
+        }
+      }
     } else if (px > 3360 && this.checkpoint.x < 3300) {
       this.checkpoint = { x: 3420, y: GROUND_TOP - 60 };
       this.saveGame();
+      if (!this.visitedAreas.aqueduct) {
+        this.visitedAreas.aqueduct = true;
+        this.objectiveSystem.setObjective("C2_ACOUSTIC_EVASION");
+        if (!this.dialogueSystem.isOpen) {
+          this.dialogueSystem.start("C2_ACOUSTIC_WARN");
+        }
+      }
     } else if (px > 4240 && this.checkpoint.x < 4200) {
       this.checkpoint = { x: 4280, y: GROUND_TOP - 60 };
       this.saveGame();
+      if (!this.visitedAreas.pump) {
+        this.visitedAreas.pump = true;
+        this.objectiveSystem.setObjective("C2_RESTORE_PUMPS");
+        if (!this.dialogueSystem.isOpen && !this.chapterState.pumpStarted) {
+          this.dialogueSystem.start("C2_PUMP_STATION_ARRIVED");
+        }
+      }
+    } else if (px >= 5060 && !this.visitedAreas.cabin) {
+      this.visitedAreas.cabin = true;
+      this.objectiveSystem.setObjective("C2_MEET_ROWAN");
+      if (!this.dialogueSystem.isOpen) {
+        this.dialogueSystem.start("C2_ROWAN_CABIN_ARRIVED");
+      }
     }
 
     // Wanderer stealth updates
@@ -1141,10 +1254,10 @@ export default class Chapter2Scene extends Phaser.Scene {
     }
 
     // Sluice basin high water obstruction (Area 2)
-    if (!this.chapterState.sluiceDrained && px >= 860 && px <= 1440 && this.player.y >= GROUND_TOP - 40) {
-      this.player.setX(840);
+    if (!this.chapterState.sluiceDrained && px >= 920 && px <= 1440 && feetY >= GROUND_TOP - 14) {
+      this.player.setX(892);
       this.player.body.setVelocityX(0);
-      if (!this.dialogueSystem.isActive()) {
+      if (!this.dialogueSystem.isOpen) {
         this.dialogueSystem.start("C2_SLUICE_VALVE_INSPECT");
       }
     }
@@ -1172,8 +1285,10 @@ export default class Chapter2Scene extends Phaser.Scene {
             this.bayCrate.enabled = false;
             if (this.bayCrate.body) {
               this.bayCrate.body.setImmovable(true);
+              this.bayCrate.body.moves = false;
               this.bayCrate.body.setVelocity(0, 0);
             }
+            this.saveGame();
 
             // Bobbing animation on water
             this.tweens.add({
@@ -1193,11 +1308,11 @@ export default class Chapter2Scene extends Phaser.Scene {
 
     // Generator pit water suction hazard before crate is floated
     if (!this.chapterState.crateFloated) {
-      if (px >= 1840 && px <= 2160 && this.player.y >= GROUND_TOP - 30 && !this.isResetting) {
+      if (px >= 1846 && px <= 2154 && feetY >= GROUND_TOP - 14 && !this.isResetting) {
         this.isResetting = true;
         this.soundSystem?.playWaterSplash();
         this.dialogueSystem.start("C2_GENERATOR_BAY_LOOK", () => {
-          this.player.setPosition(1660, 700);
+          this.player.setPosition(1660, 668);
           this.player.body.setVelocity(0, 0);
           this.isResetting = false;
         });
@@ -1207,7 +1322,7 @@ export default class Chapter2Scene extends Phaser.Scene {
     // 2. Electrified water hazard detection in Area 4
     if (!this.chapterState.circuitIsolated) {
       const sw = puzzleConfig.electricSump.sumpWater;
-      const inPool = px >= sw.x && px <= sw.x + sw.width && this.player.y >= GROUND_TOP - 40;
+      const inPool = px >= sw.x && px <= sw.x + sw.width && feetY >= GROUND_TOP - 14;
       if (inPool && !this.isResetting) {
         this.isResetting = true;
         this.soundSystem?.playElectricArc();
@@ -1249,9 +1364,15 @@ export default class Chapter2Scene extends Phaser.Scene {
   }
 
   destroy() {
+    if (this._destroyed) return;
+    this._destroyed = true;
     this.events.off("wanderer:detected");
+    this.events.off("switch:activated");
     if (this.sparkTimer) this.sparkTimer.remove(false);
     if (this.soundSystem) this.soundSystem.destroy();
+    if (this.interactionSystem) this.interactionSystem.destroy();
+    if (this.dialogueSystem) this.dialogueSystem.destroy();
+    if (this.objectiveSystem) this.objectiveSystem.destroy();
     if (this.storySystem) this.storySystem.destroy();
     this.tweens.killAll();
   }
