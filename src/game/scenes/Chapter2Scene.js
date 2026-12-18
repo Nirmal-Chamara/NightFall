@@ -1157,6 +1157,7 @@ export default class Chapter2Scene extends Phaser.Scene {
     if (this.isResetting) return;
     this.isResetting = true;
 
+    this.bayCrate?.release();
     this.player.setInputEnabled(false);
     this.player.body.setVelocity(0, 0);
 
@@ -1254,52 +1255,41 @@ export default class Chapter2Scene extends Phaser.Scene {
     const playerOnGround = Boolean(this.player.body && (this.player.body.blocked.down || this.player.body.touching.down));
     const canTriggerArrivalDialogue = !this.player.isOnLadder && playerOnGround && !this.dialogueSystem.isOpen;
 
-    if (px > 760 && this.checkpoint.x < 700) {
-      this.checkpoint = { x: 780, y: GROUND_TOP - 60 };
+    // Checkpoints and arrival dialogue are independent: climbing into an area
+    // must not permanently consume its introduction or overwrite a later objective.
+    const checkpoints = [
+      { boundary: 4240, x: 4280 }, { boundary: 3360, x: 3420 },
+      { boundary: 2480, x: 2520 }, { boundary: 760, x: 780 },
+    ];
+    const reached = checkpoints.find(point => px > point.boundary);
+    if (reached && reached.x > this.checkpoint.x) {
+      this.checkpoint = { x: reached.x, y: GROUND_TOP - 60 };
       this.saveGame();
-    } else if (px >= 1540 && !this.visitedAreas.bay && canTriggerArrivalDialogue) {
-      this.visitedAreas.bay = true;
-      this.objectiveSystem.setObjective("C2_CROSS_BAY");
-      if (!this.chapterState.crateFloated) {
-        this.dialogueSystem.start("C2_GENERATOR_BAY_LOOK");
+    }
+    const arrivals = [
+      { key: "bay", start: 1540, end: 2480, objective: "C2_CROSS_BAY", dialogue: "C2_GENERATOR_BAY_LOOK", solved: "crateFloated" },
+      { key: "sump", start: 2480, end: 3360, objective: "C2_ISOLATE_CIRCUIT", dialogue: "C2_ELECTRIC_WARNING", solved: "circuitIsolated" },
+      { key: "aqueduct", start: 3360, end: 4240, objective: "C2_ACOUSTIC_EVASION", dialogue: "C2_ACOUSTIC_WARN", solved: "acousticDistracted" },
+      { key: "pump", start: 4240, end: 5040, objective: "C2_RESTORE_PUMPS", dialogue: "C2_PUMP_STATION_ARRIVED", solved: "pumpStarted" },
+      { key: "cabin", start: 5040, end: WORLD_WIDTH, objective: "C2_MEET_ROWAN", dialogue: "C2_ROWAN_CABIN_ARRIVED", solved: "rowanMet" },
+    ];
+    const arrival = arrivals.find(area => px >= area.start && px < area.end);
+    if (arrival && !this.visitedAreas[arrival.key] && canTriggerArrivalDialogue) {
+      this.visitedAreas[arrival.key] = true;
+      if (!this.chapterState[arrival.solved]) {
+        this.objectiveSystem.setObjective(arrival.objective);
+        this.dialogueSystem.start(arrival.dialogue);
       }
-    } else if (px > 2480 && this.checkpoint.x < 2400) {
-      this.checkpoint = { x: 2520, y: GROUND_TOP - 60 };
       this.saveGame();
-      if (!this.visitedAreas.sump && canTriggerArrivalDialogue) {
-        this.visitedAreas.sump = true;
-        this.objectiveSystem.setObjective("C2_ISOLATE_CIRCUIT");
-        if (!this.chapterState.circuitIsolated) {
-          this.dialogueSystem.start("C2_ELECTRIC_WARNING");
-        }
-      }
-    } else if (px > 3360 && this.checkpoint.x < 3300) {
-      this.checkpoint = { x: 3420, y: GROUND_TOP - 60 };
-      this.saveGame();
-      if (!this.visitedAreas.aqueduct && canTriggerArrivalDialogue) {
-        this.visitedAreas.aqueduct = true;
-        this.objectiveSystem.setObjective("C2_ACOUSTIC_EVASION");
-        this.dialogueSystem.start("C2_ACOUSTIC_WARN");
-      }
-    } else if (px > 4240 && this.checkpoint.x < 4200) {
-      this.checkpoint = { x: 4280, y: GROUND_TOP - 60 };
-      this.saveGame();
-      if (!this.visitedAreas.pump && canTriggerArrivalDialogue) {
-        this.visitedAreas.pump = true;
-        this.objectiveSystem.setObjective("C2_RESTORE_PUMPS");
-        if (!this.chapterState.pumpStarted) {
-          this.dialogueSystem.start("C2_PUMP_STATION_ARRIVED");
-        }
-      }
-    } else if (px >= 5060 && !this.visitedAreas.cabin && canTriggerArrivalDialogue) {
-      this.visitedAreas.cabin = true;
-      this.objectiveSystem.setObjective("C2_MEET_ROWAN");
-      this.dialogueSystem.start("C2_ROWAN_CABIN_ARRIVED");
     }
 
     // Wanderer stealth updates
     if (this.wanderer && !this.isResetting) {
-      this.wanderer.updateStealth(this.player, delta);
+      if (this.dialogueSystem.isOpen) {
+        this.wanderer.body.setVelocityX(0);
+      } else {
+        this.wanderer.updateStealth(this.player, delta);
+      }
     }
 
     // Sluice basin high water obstruction (Area 2)
