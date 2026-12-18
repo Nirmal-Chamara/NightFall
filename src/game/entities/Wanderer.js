@@ -81,6 +81,7 @@ export default class Wanderer extends Phaser.GameObjects.Container {
     scene.physics.add.existing(this);
 
     this.body.setSize(26, 70);
+    this.body.setOffset(-13, -35);
     this.body.setCollideWorldBounds(true);
     this.body.setGravityY(1000);
     this.setDepth(1);
@@ -167,7 +168,7 @@ export default class Wanderer extends Phaser.GameObjects.Container {
 
     if (!isHidden) {
       const dx = player.x - this.x;
-      const dy = Math.abs(player.y - this.y);
+      const dy = Math.abs(player.body.center.y - this.body.center.y);
 
       // Vertical proximity check (must be on similar ground level)
       if (dy < 64) {

@@ -146,6 +146,8 @@ export default class Chapter2Scene extends Phaser.Scene {
     // 4. Register Interactive Objects
     this.setupInteractions();
 
+    this.createWaterDetails();
+
     // 5. Completion Screen
     this.setupCompletionCard();
 
@@ -752,6 +754,27 @@ export default class Chapter2Scene extends Phaser.Scene {
     this.add.rectangle(cp.x - 30, cp.y - 65, 18, 30, 0x0b1016).setDepth(1);
   }
 
+  createWaterDetails() {
+    // Layered currents and reflections make the dangerous surface readable.
+    const pools = [
+      { x: puzzleConfig.generatorBay.pit.x, width: puzzleConfig.generatorBay.pit.width, y: 850 },
+      { x: puzzleConfig.electricSump.sumpWater.x, width: puzzleConfig.electricSump.sumpWater.width, y: 854 },
+    ];
+    pools.forEach((pool, index) => {
+      this.add.rectangle(pool.x + pool.width / 2, pool.y + 16, pool.width, 32, 0x123e4b, 0.65).setDepth(3);
+      for (let i = 0; i < 14; i++) {
+        const ripple = this.add.rectangle(pool.x + 12 + i * (pool.width - 40) / 14,
+          pool.y + (i % 4) * 7, 10 + (i % 3) * 7, 1, 0x79b6bf, 0.45).setDepth(4);
+        this.tweens.add({ targets: ripple, x: ripple.x + 16, alpha: 0.1,
+          duration: 850 + i * 80, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
+      }
+      this.add.text(pool.x + 8, pool.y - 48, index === 0 ? "DEEP WATER / USE FLOATING CRATE" : "LIVE CABLE / ISOLATE SUPPLY", {
+        fontFamily: "monospace", fontSize: "10px", color: "#e3ba71", backgroundColor: "#101b24",
+        padding: { x: 6, y: 4 },
+      }).setDepth(4);
+    });
+  }
+
   createLadder(x, topY, bottomY) {
     const h = bottomY - topY;
     const cy = topY + h / 2;
@@ -1200,6 +1223,7 @@ export default class Chapter2Scene extends Phaser.Scene {
   }
 
   update(time, delta) {
+    if (this.isResetting || this.chapterCompleted) return;
     this.player.update(time, delta);
     this.interactionSystem.update();
     this.dialogueSystem.update();
@@ -1318,33 +1342,17 @@ export default class Chapter2Scene extends Phaser.Scene {
       }
     }
 
-    // Generator pit water suction hazard before crate is floated
-    if (!this.chapterState.crateFloated) {
-      if (px >= 1846 && px <= 2154 && feetY >= GROUND_TOP - 14 && !this.isResetting) {
-        this.isResetting = true;
-        this.soundSystem?.playWaterSplash();
-        this.dialogueSystem.start("C2_GENERATOR_BAY_LOOK", () => {
-          this.player.setPosition(1660, 668);
-          this.player.body.setVelocity(0, 0);
-          this.isResetting = false;
-        });
-      }
-    }
-
-    // 2. Electrified water hazard detection in Area 4
-    if (!this.chapterState.circuitIsolated) {
-      const sw = puzzleConfig.electricSump.sumpWater;
-      const inPool = px >= sw.x && px <= sw.x + sw.width && feetY >= GROUND_TOP - 14;
-      if (inPool && !this.isResetting) {
-        this.isResetting = true;
-        this.soundSystem?.playElectricArc();
-        this.cameras.main.flash(180, 56, 189, 248);
-        this.dialogueSystem.start("C2_ELECTRIC_SHOCK", () => {
-          this.player.setPosition(puzzleConfig.electricSump.safeResetX, GROUND_TOP - 60);
-          this.player.body.setVelocity(0, 0);
-          this.isResetting = false;
-        });
-      }
+    // Water stays dangerous after the crate floats: the crate is a foothold, not a drain.
+    const inDeepWater = px > cfgBay.pit.x && px < cfgBay.pit.x + cfgBay.pit.width
+      && feetY > 852;
+    const sw = puzzleConfig.electricSump.sumpWater;
+    const inLiveWater = !this.chapterState.circuitIsolated
+      && px > sw.x && px < sw.x + sw.width && feetY > sw.y + 4;
+    if (!this.isResetting && !this.chapterCompleted && (inDeepWater || inLiveWater)) {
+      if (inLiveWater) this.soundSystem?.playElectricArc();
+      else this.soundSystem?.playWaterSplash();
+      this.cameras.main.flash(140, 45, 110, 145);
+      this.handleWandererDetected();
     }
 
     // 3. Subterranean water drips falling animation
