@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { pumpStatus, primePump, togglePumpOutlet, canStartPump } from "../systems/PumpPuzzle.js";
 import Player from "../entities/Player.js";
 import Wanderer from "../entities/Wanderer.js";
 import InteractionSystem from "../systems/InteractionSystem.js";
@@ -55,6 +56,8 @@ export default class Chapter2Scene extends Phaser.Scene {
       acousticDistracted: false,
       dieselValveOpen: false,
       pumpStarted: false,
+      pumpOutletOpen: false,
+      pumpPrimed: false,
       floodgateOpen: false,
       rowanMet: false,
     };
@@ -672,6 +675,15 @@ export default class Chapter2Scene extends Phaser.Scene {
     this.add.rectangle(4600, 740, 260, 8, 0x8a542b).setDepth(-2);
     this.add.rectangle(4600, 760, 260, 6, 0x475b70).setDepth(-2);
 
+    this.add.text(4350, 650, "PUMP 07 / SERVICE INSTRUCTIONS\nFuel feeds the engine. Blue pipe discharges to the gate.\nVent trapped air with the hand primer before cranking.\nChanging the discharge valve loses the prime.", {
+      fontFamily: "monospace", fontSize: "13px", color: "#cad5dc",
+      backgroundColor: "#101b24", padding: { x: 12, y: 10 },
+    }).setDepth(3);
+    this.pumpStatusText = this.add.text(4350, 725, pumpStatus(this.chapterState), {
+      fontFamily: "monospace", fontSize: "13px", color: "#e7bc69",
+      backgroundColor: "#101b24", padding: { x: 8, y: 6 },
+    }).setDepth(3);
+
     // Pressure Gauge Box
     const gaugeBox = this.add.rectangle(cfg.pressureGauge.x, cfg.pressureGauge.y, 36, 44, 0x141b22).setDepth(1);
     gaugeBox.setStrokeStyle(1, 0x384a5e);
@@ -955,6 +967,7 @@ export default class Chapter2Scene extends Phaser.Scene {
       dialogueKey: "C2_PUMP_VALVE_OPENED",
       onInteract: () => {
         this.chapterState.dieselValveOpen = true;
+        this.pumpStatusText.setText(pumpStatus(this.chapterState));
         this.storySystem.setFlag(STORY_FLAGS.C2_DIESEL_VALVE_OPEN);
         this.soundSystem?.playLever();
         this.propFuelValve.enabled = false;
@@ -970,6 +983,37 @@ export default class Chapter2Scene extends Phaser.Scene {
     }
     this.interactionSystem.register(this.propFuelValve);
 
+    const updatePumpFeedback = () => {
+      this.pumpStatusText.setText(pumpStatus(this.chapterState));
+      this.gaugeNeedle.setAngle(this.chapterState.pumpStarted ? -35 : this.chapterState.pumpPrimed ? -75 : -140);
+      this.saveGame();
+    };
+    const outlet = new InspectableProp(this, 4800, 844, {
+      getPromptText: () => this.chapterState.pumpOutletOpen ? "Close discharge valve (loses prime)" : "Open discharge valve",
+      onInteract: () => {
+        togglePumpOutlet(this.chapterState);
+        this.soundSystem?.playLever();
+        updatePumpFeedback();
+      },
+      visualFn: cont => {
+        cont.add(this.add.circle(0, 0, 13, 0x173544).setStrokeStyle(3, 0x70c5d7));
+        cont.add(this.add.rectangle(0, 0, 20, 3, 0x70c5d7));
+      },
+    });
+    const primer = new InspectableProp(this, 4520, 790, {
+      promptText: "Work hand primer",
+      onInteract: () => {
+        if (primePump(this.chapterState)) this.soundSystem?.playLever();
+        updatePumpFeedback();
+      },
+      visualFn: cont => {
+        cont.add(this.add.rectangle(0, 8, 8, 24, 0x657c87));
+        cont.add(this.add.rectangle(0, -5, 28, 6, 0xe7bc69));
+      },
+    });
+    this.interactionSystem.register(outlet);
+    this.interactionSystem.register(primer);
+
     // 7. Diesel Flywheel Starter (Area 6)
     this.propFlywheel = new InspectableProp(this, cfgA6.flywheelStarter.x, cfgA6.flywheelStarter.y, {
       promptText: "Crank manual flywheel starter",
@@ -982,12 +1026,13 @@ export default class Chapter2Scene extends Phaser.Scene {
         return Math.abs(player.x - cfgA6.flywheelStarter.x) < 56 && Math.abs(player.y - cfgA6.flywheelStarter.y) < 56;
       },
       onInteract: () => {
-        if (!this.chapterState.dieselValveOpen) {
-          this.dialogueSystem.start("C2_PUMP_STATION_ARRIVED");
+        if (!canStartPump(this.chapterState)) {
+          updatePumpFeedback();
           return;
         }
         if (this.chapterState.pumpStarted) return;
         this.chapterState.pumpStarted = true;
+        this.pumpStatusText.setText(pumpStatus(this.chapterState));
         this.storySystem.setFlag(STORY_FLAGS.C2_DIESEL_PUMP_STARTED);
         this.soundSystem?.playDieselRumble();
 
