@@ -56,7 +56,7 @@ export const puzzleConfig = {
   electricSump: {
     sumpWater: { x: 2740, width: 360, y: 854, height: 26 },
     danglingCable: { x: 2920, y: 640, length: 190 },
-    ladder: { x: 2580, yTop: 700, yBottom: 880 },
+    ladder: { x: 2586, yTop: 700, yBottom: 880 },
     upperCatwalk: { x: 2740, y: 708, width: 260, height: 16 },
     switch: {
       id: "switch_isolator",
@@ -70,8 +70,8 @@ export const puzzleConfig = {
   acousticYard: {
     wanderer: { x: 3820, y: 845, minX: 3660, maxX: 4080 },
     pipeLadders: [
-      { x: 3468, yTop: 713, yBottom: 880 },
-      { x: 4096, yTop: 713, yBottom: 880 },
+      { x: 3472, yTop: 713, yBottom: 880 },
+      { x: 4094, yTop: 713, yBottom: 880 },
     ],
     overheadPipes: [
       { x: 3560, y: 720, width: 130, height: 14 },

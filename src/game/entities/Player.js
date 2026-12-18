@@ -21,9 +21,10 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
     this.isOnLadder = false;
     this.setDepth(2);
 
-    // Jump buffering and coyote time for responsive platforming
+    // Jump buffering, coyote time, and ladder re-grab cooldown
     this.jumpBuffer = 0;
     this.coyoteTimer = 0;
+    this.ladderCooldown = 0;
 
     const kb = scene.input.keyboard;
     this.cursors = kb.createCursorKeys();
@@ -35,6 +36,8 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
     if (!value) {
       this.body.setVelocityX(0);
       if (this.isOnLadder) {
+        this.isOnLadder = false;
+        this.body.setAllowGravity(true);
         this.body.setVelocityY(0);
       }
       this.jumpBuffer = 0;
@@ -49,22 +52,28 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
   }
 
   update(time, delta = 16.6) {
+    if (this.ladderCooldown > 0) {
+      this.ladderCooldown = Math.max(0, this.ladderCooldown - delta);
+    }
+
     if (this.inputEnabled) {
       const left = this.cursors.left.isDown || this.keys.left.isDown;
       const right = this.cursors.right.isDown || this.keys.right.isDown;
       const up = this.cursors.up.isDown || this.keys.up.isDown;
       const down = this.cursors.down.isDown || this.keys.down.isDown;
+      const jumpKey = Phaser.Input.Keyboard.JustDown(this.keys.jump);
 
       // Check proximity to any environmental ladder
       // Player feet sit at (this.y + 48), so allow climbing until feet clear lad.yTop
       let nearLadder = null;
-      if (this.scene.ladders && this.scene.ladders.length > 0) {
+      const grabRadius = this.isOnLadder ? 22 : 18;
+      if (this.ladderCooldown <= 0 && this.scene.ladders && this.scene.ladders.length > 0) {
         for (let i = 0; i < this.scene.ladders.length; i++) {
           const lad = this.scene.ladders[i];
           const dx = Math.abs(this.x - lad.x);
           const feetY = this.y + 48;
-          const inYRange = feetY >= lad.yTop - 16 && this.y - 16 <= lad.yBottom + 12;
-          if (dx < 28 && inYRange) {
+          const inYRange = feetY >= lad.yTop - 10 && this.y - 16 <= lad.yBottom + 10;
+          if (dx <= grabRadius && inYRange) {
             nearLadder = lad;
             break;
           }
@@ -73,36 +82,53 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
 
       const onGroundOrObject = this.body.blocked.down || this.body.touching.down;
 
-      // Handle climbing ladders
-      if (nearLadder && (up || down || (this.isOnLadder && !onGroundOrObject))) {
+      // Space jumps off a ladder immediately from anywhere on it
+      if (this.isOnLadder && jumpKey) {
+        this.isOnLadder = false;
+        this.ladderCooldown = 260;
+        this.body.setAllowGravity(true);
+        this.body.setVelocityY(JUMP_VELOCITY * 0.88);
+        this.body.setVelocityX(left ? -SPEED : right ? SPEED : 0);
+      } else if (nearLadder && (up || down || (this.isOnLadder && !onGroundOrObject))) {
         this.isOnLadder = true;
         this.body.setAllowGravity(false);
-        this.x = Phaser.Math.Linear(this.x, nearLadder.x, 0.15);
 
-        const topDismountY = nearLadder.yTop - 48;
+        // Only center onto ladder rails when actively climbing vertically without horizontal dismount input
+        if ((up || down) && !left && !right) {
+          this.x = Phaser.Math.Linear(this.x, nearLadder.x, 0.2);
+        }
+
+        const topDismountY = nearLadder.yTop - 50;
         if (up) {
           if (this.y > topDismountY) {
-            this.body.setVelocityY(-165);
+            this.body.setVelocityY(-170);
           } else {
-            // Hold feet cleanly aligned with top platform so player can step sideways onto it
+            // Feet sit 2px above platform top so player can step sideways cleanly onto the catwalk
             this.y = topDismountY;
             this.body.setVelocityY(0);
           }
-        } else if (down && this.y + 48 < nearLadder.yBottom - 6) {
-          this.body.setVelocityY(165);
+        } else if (down) {
+          if (this.y + 48 < nearLadder.yBottom - 6) {
+            this.body.setVelocityY(170);
+          } else {
+            // Reached bottom of ladder: dismount cleanly onto floor
+            this.isOnLadder = false;
+            this.body.setAllowGravity(true);
+            this.body.setVelocityY(20);
+          }
         } else {
           this.body.setVelocityY(0);
         }
 
-        // Horizontal movement while on ladder
-        if (left) {
-          this.body.setVelocityX(-SPEED * 0.5);
-          this.facing = -1;
-        } else if (right) {
-          this.body.setVelocityX(SPEED * 0.5);
-          this.facing = 1;
-        } else {
+        // Full horizontal dismount speed so player never gets trapped on the ladder
+        if (left === right) {
           this.body.setVelocityX(0);
+        } else if (left) {
+          this.body.setVelocityX(-SPEED);
+          this.facing = -1;
+        } else {
+          this.body.setVelocityX(SPEED);
+          this.facing = 1;
         }
       } else {
         if (this.isOnLadder) {
@@ -124,15 +150,10 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
       const jumpPressed =
         Phaser.Input.Keyboard.JustDown(this.cursors.up) ||
         Phaser.Input.Keyboard.JustDown(this.keys.up) ||
-        Phaser.Input.Keyboard.JustDown(this.keys.jump);
+        jumpKey;
 
-      // Jump off ladder or ground
-      if (this.isOnLadder && jumpPressed && (left || right)) {
-        this.isOnLadder = false;
-        this.body.setAllowGravity(true);
-        this.body.setVelocityY(JUMP_VELOCITY * 0.85);
-        this.body.setVelocityX(left ? -SPEED : SPEED);
-      } else if (!this.isOnLadder) {
+      // Ground / platform jump (blocked while actively climbing a ladder)
+      if (!this.isOnLadder && this.ladderCooldown <= 0) {
         if (jumpPressed) {
           this.jumpBuffer = 140; // 140ms input buffer
         } else if (this.jumpBuffer > 0) {

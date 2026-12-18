@@ -417,6 +417,7 @@ export default class Chapter2Scene extends Phaser.Scene {
     const catwalkPlatform = this.add.rectangle(cw.x, cw.y, cw.width, cw.height, 0x1c2530).setDepth(1);
     catwalkPlatform.setStrokeStyle(1, 0x3d4e62);
     this.physics.add.existing(catwalkPlatform, true);
+    this.makeOneWayPlatform(catwalkPlatform);
     this.solidPlatforms.add(catwalkPlatform);
 
     // Catwalk access ladder (placed cleanly outside catwalk left edge)
@@ -481,6 +482,7 @@ export default class Chapter2Scene extends Phaser.Scene {
     const upperGantryPlat = this.add.rectangle(ug.x, ug.y, ug.width, ug.height, 0x1f2935).setDepth(1);
     upperGantryPlat.setStrokeStyle(1, 0x3d4e62);
     this.physics.add.existing(upperGantryPlat, true);
+    this.makeOneWayPlatform(upperGantryPlat);
     this.solidPlatforms.add(upperGantryPlat);
 
     // Ladder leading to upper gantry
@@ -528,6 +530,7 @@ export default class Chapter2Scene extends Phaser.Scene {
     const exitCatwalkPlat = this.add.rectangle(eg.x, eg.y, eg.width, eg.height, 0x1c2530).setDepth(1);
     exitCatwalkPlat.setStrokeStyle(1, 0x3d4e62);
     this.physics.add.existing(exitCatwalkPlat, true);
+    this.makeOneWayPlatform(exitCatwalkPlat);
     this.solidPlatforms.add(exitCatwalkPlat);
 
     // Dead lamps
@@ -584,6 +587,7 @@ export default class Chapter2Scene extends Phaser.Scene {
     const upperCatwalkPlat = this.add.rectangle(uc.x, uc.y, uc.width, uc.height, 0x1c2530).setDepth(1);
     upperCatwalkPlat.setStrokeStyle(1, 0x3d4e62);
     this.physics.add.existing(upperCatwalkPlat, true);
+    this.makeOneWayPlatform(upperCatwalkPlat);
     this.solidPlatforms.add(upperCatwalkPlat);
 
     this.createLadder(cfg.ladder.x, cfg.ladder.yTop, cfg.ladder.yBottom);
@@ -620,6 +624,7 @@ export default class Chapter2Scene extends Phaser.Scene {
       const plat = this.add.rectangle(p.x, p.y, p.width, p.height, 0x222d3b).setDepth(1);
       plat.setStrokeStyle(1, 0x3e5066);
       this.physics.add.existing(plat, true);
+      this.makeOneWayPlatform(plat);
       this.solidPlatforms.add(plat);
       this.overheadPlatforms.push(plat);
     });
@@ -774,6 +779,14 @@ export default class Chapter2Scene extends Phaser.Scene {
         padding: { x: 6, y: 4 },
       }).setDepth(4);
     });
+  }
+
+  makeOneWayPlatform(platform) {
+    if (platform?.body) {
+      platform.body.checkCollision.down = false;
+      platform.body.checkCollision.left = false;
+      platform.body.checkCollision.right = false;
+    }
   }
 
   createLadder(x, topY, bottomY) {
@@ -1238,52 +1251,50 @@ export default class Chapter2Scene extends Phaser.Scene {
     // Area arrival narrative & objective beats + checkpoints
     const px = this.player.x;
     const feetY = this.player.body ? this.player.body.bottom : this.player.y + 48;
+    const playerOnGround = Boolean(this.player.body && (this.player.body.blocked.down || this.player.body.touching.down));
+    const canTriggerArrivalDialogue = !this.player.isOnLadder && playerOnGround && !this.dialogueSystem.isOpen;
 
     if (px > 760 && this.checkpoint.x < 700) {
       this.checkpoint = { x: 780, y: GROUND_TOP - 60 };
       this.saveGame();
-    } else if (px >= 1580 && !this.visitedAreas.bay) {
+    } else if (px >= 1540 && !this.visitedAreas.bay && canTriggerArrivalDialogue) {
       this.visitedAreas.bay = true;
       this.objectiveSystem.setObjective("C2_CROSS_BAY");
-      if (!this.dialogueSystem.isOpen && !this.chapterState.crateFloated) {
+      if (!this.chapterState.crateFloated) {
         this.dialogueSystem.start("C2_GENERATOR_BAY_LOOK");
       }
     } else if (px > 2480 && this.checkpoint.x < 2400) {
       this.checkpoint = { x: 2520, y: GROUND_TOP - 60 };
       this.saveGame();
-      if (!this.visitedAreas.sump) {
+      if (!this.visitedAreas.sump && canTriggerArrivalDialogue) {
         this.visitedAreas.sump = true;
         this.objectiveSystem.setObjective("C2_ISOLATE_CIRCUIT");
-        if (!this.dialogueSystem.isOpen && !this.chapterState.circuitIsolated) {
+        if (!this.chapterState.circuitIsolated) {
           this.dialogueSystem.start("C2_ELECTRIC_WARNING");
         }
       }
     } else if (px > 3360 && this.checkpoint.x < 3300) {
       this.checkpoint = { x: 3420, y: GROUND_TOP - 60 };
       this.saveGame();
-      if (!this.visitedAreas.aqueduct) {
+      if (!this.visitedAreas.aqueduct && canTriggerArrivalDialogue) {
         this.visitedAreas.aqueduct = true;
         this.objectiveSystem.setObjective("C2_ACOUSTIC_EVASION");
-        if (!this.dialogueSystem.isOpen) {
-          this.dialogueSystem.start("C2_ACOUSTIC_WARN");
-        }
+        this.dialogueSystem.start("C2_ACOUSTIC_WARN");
       }
     } else if (px > 4240 && this.checkpoint.x < 4200) {
       this.checkpoint = { x: 4280, y: GROUND_TOP - 60 };
       this.saveGame();
-      if (!this.visitedAreas.pump) {
+      if (!this.visitedAreas.pump && canTriggerArrivalDialogue) {
         this.visitedAreas.pump = true;
         this.objectiveSystem.setObjective("C2_RESTORE_PUMPS");
-        if (!this.dialogueSystem.isOpen && !this.chapterState.pumpStarted) {
+        if (!this.chapterState.pumpStarted) {
           this.dialogueSystem.start("C2_PUMP_STATION_ARRIVED");
         }
       }
-    } else if (px >= 5060 && !this.visitedAreas.cabin) {
+    } else if (px >= 5060 && !this.visitedAreas.cabin && canTriggerArrivalDialogue) {
       this.visitedAreas.cabin = true;
       this.objectiveSystem.setObjective("C2_MEET_ROWAN");
-      if (!this.dialogueSystem.isOpen) {
-        this.dialogueSystem.start("C2_ROWAN_CABIN_ARRIVED");
-      }
+      this.dialogueSystem.start("C2_ROWAN_CABIN_ARRIVED");
     }
 
     // Wanderer stealth updates
