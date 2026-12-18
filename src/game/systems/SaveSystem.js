@@ -8,7 +8,7 @@
  */
 
 const STORAGE_KEY = "nightfall_c1_save_data";
-const CURRENT_SAVE_VERSION = 1;
+const CURRENT_SAVE_VERSION = 2;
 
 export default class SaveSystem {
   constructor(storageKey = STORAGE_KEY) {
@@ -55,6 +55,7 @@ export default class SaveSystem {
           inventory: Array.isArray(payload.story?.inventory) ? payload.story.inventory : [],
         },
         world: {
+          ...payload.world,
           packageCollected: Boolean(payload.world?.packageCollected),
           fuseCollected: Boolean(payload.world?.fuseCollected),
           fuseInstalled: Boolean(payload.world?.fuseInstalled),

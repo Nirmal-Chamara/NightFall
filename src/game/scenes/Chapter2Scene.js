@@ -130,6 +130,10 @@ export default class Chapter2Scene extends Phaser.Scene {
     this.objectiveSystem = new ObjectiveSystem(this);
     this.storySystem = new StorySystem(this, this.dialogueSystem, this.objectiveSystem);
 
+    if (existingSave?.chapter === 2) {
+      this.storySystem.loadStoryState(existingSave.story);
+    }
+
     // Make sure floodgate is registered in interaction system
     if (this.floodgate) {
       this.interactionSystem.register(this.floodgate);
@@ -150,7 +154,13 @@ export default class Chapter2Scene extends Phaser.Scene {
       this.soundSystem?.ensureContext();
     });
 
-    this.storySystem.startChapter2Opening();
+    if (existingSave?.chapter === 2 && this.storySystem.hasFlag(STORY_FLAGS.C2_COMPLETE)) {
+      this.showChapterCompleteScreen();
+    } else if (existingSave?.chapter === 2 && existingSave.currentObjectiveId) {
+      this.objectiveSystem.setObjective(existingSave.currentObjectiveId);
+    } else {
+      this.storySystem.startChapter2Opening();
+    }
 
     this.events.on("wanderer:detected", () => {
       this.handleWandererDetected();
@@ -789,9 +799,11 @@ export default class Chapter2Scene extends Phaser.Scene {
       promptText: "Read drainage log",
       dialogueKey: "C2_MAINTENANCE_NOTE",
       onInteract: () => {
+        if (this.chapterState.noteRead) return;
         this.chapterState.noteRead = true;
         this.storySystem.setFlag(STORY_FLAGS.C2_NOTE_READ);
         this.objectiveSystem.setObjective("C2_DRAIN_SLUICE");
+        this.saveGame();
       },
       visualFn: (cont) => {
         const board = this.add.rectangle(0, 0, 18, 26, 0x332517).setStrokeStyle(1, 0x5a4128);

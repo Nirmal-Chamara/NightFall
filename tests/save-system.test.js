@@ -1,0 +1,40 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import SaveSystem from "../src/game/systems/SaveSystem.js";
+
+const storage = new Map();
+globalThis.window = { localStorage: {
+  getItem: key => storage.get(key) ?? null,
+  setItem: (key, value) => storage.set(key, value),
+  removeItem: key => storage.delete(key),
+}};
+
+test("chapter two puzzles and earlier clues survive a save round trip", () => {
+  const saves = new SaveSystem("chapter-two");
+  const story = { flags: ["C1_COMPLETE", "C2_START"], clues: ["mira_drawing"], inventory: ["package_relay_key"] };
+  assert.equal(saves.save({ chapter: 2, checkpoint: { x: 2520, y: 820 }, currentObjectiveId: "C2_ISOLATE_CIRCUIT", story, world: { sluiceDrained: true, crateFloated: true, circuitIsolated: false, dieselValveOpen: true } }), true);
+  const restored = saves.load();
+  assert.deepEqual(restored.story, story);
+  assert.equal(restored.world.sluiceDrained, true);
+  assert.equal(restored.world.crateFloated, true);
+  assert.equal(restored.world.circuitIsolated, false);
+  assert.equal(restored.world.dieselValveOpen, true);
+  assert.equal(restored.currentObjectiveId, "C2_ISOLATE_CIRCUIT");
+  assert.deepEqual(restored.checkpoint, { x: 2520, y: 820 });
+});
+
+test("chapter one doors survive repeated saves", () => {
+  const saves = new SaveSystem("doors");
+  saves.save({ world: { gateOpen: true, alleyDoorOpen: true, trackGateOpen: true } });
+  saves.save(saves.load());
+  for (const key of ["gateOpen", "alleyDoorOpen", "trackGateOpen"]) assert.equal(saves.load().world[key], true);
+});
+
+test("version one saves retain clues and upgrade without changing chapter", () => {
+  storage.set("legacy", JSON.stringify({ version: 1, chapter: 2, story: { clues: ["mira_drawing"] }, world: { pumpStarted: true } }));
+  const saved = new SaveSystem("legacy").load();
+  assert.equal(saved.version, 2);
+  assert.equal(saved.chapter, 2);
+  assert.deepEqual(saved.story.clues, ["mira_drawing"]);
+  assert.equal(saved.world.pumpStarted, true);
+});
