@@ -77,6 +77,7 @@ export default class Chapter2Scene extends Phaser.Scene {
       }
       if (existingSave.world) {
         Object.assign(this.chapterState, existingSave.world);
+        Object.assign(this.visitedAreas, existingSave.world.visitedAreas || {});
       }
     }
 
@@ -1218,6 +1219,7 @@ export default class Chapter2Scene extends Phaser.Scene {
       story: this.storySystem ? this.storySystem.getStoryState() : { flags: [], clues: [], inventory: [] },
       world: {
         ...this.chapterState,
+        visitedAreas: { ...this.visitedAreas },
       },
     });
   }
