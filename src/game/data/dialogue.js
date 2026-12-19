@@ -1,4 +1,11 @@
 export const DIALOGUE = {
+  C2_NORTHERN_MAINTENANCE_RECORD: [
+    { type: "thought", text: "A dry maintenance folder, sealed behind the archive cabinet's glass." },
+    { type: "radio", header: "CONTINUITY / LOCAL ARCHIVE", text: "Test record: secondary receiver beyond the northern hills. Receiver calibration assisted by technician Mira. Return tone: three notes." },
+    { type: "radio", header: "OPERATOR NOTICE", text: "Local storage survives a connection failure. Playback may arrive out of sequence. Verify the original timestamp before treating a voice as live." },
+    { type: "speech", speaker: "COURIER", text: "She worked on the northern receiver. But this record is from before the Silence." },
+    { type: "thought", text: "A route to investigate, not proof that she is still there. I'll keep the record." },
+  ],
   // =========================================================================
   // AREA 1: THE SHELTER
   // =========================================================================

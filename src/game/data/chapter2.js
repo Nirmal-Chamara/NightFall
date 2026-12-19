@@ -16,6 +16,7 @@ export const puzzleConfig = {
     startPos: { x: 180, y: 810 },
     ladder: { x: 120, yTop: 340, yBottom: 880 },
     clipboard: { x: 380, y: 852 },
+    archiveRecord: { x: 550, y: 836 },
     chemlight: { x: 320, y: 846 },
     entranceDoor: { id: "door_c2_entrance", x: 680, y: 820 },
   },

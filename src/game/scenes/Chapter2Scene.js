@@ -862,6 +862,37 @@ export default class Chapter2Scene extends Phaser.Scene {
     });
     this.interactionSystem.register(this.propNote);
 
+    // Optional archive evidence: never gates the main drainage route.
+    const recordId = "northern_maintenance_record";
+    const recordPosition = cfgA1.archiveRecord;
+    const recordLabel = this.add.text(recordPosition.x, recordPosition.y - 52,
+      this.storySystem.hasClue(recordId) ? "ARCHIVE / RECORD SAVED" : "CONTINUITY / ARCHIVE", {
+        fontFamily: "monospace", fontSize: "10px", color: "#b9cfda",
+        backgroundColor: "#101b24", padding: { x: 5, y: 4 },
+      }).setOrigin(0.5).setDepth(3);
+    this.archiveRecord = new InspectableProp(this, recordPosition.x, recordPosition.y, {
+      getPromptText: () => this.storySystem.hasClue(recordId) ? "Reread northern relay record" : "Read archived maintenance record",
+      dialogueKey: "C2_NORTHERN_MAINTENANCE_RECORD",
+      onInteract: () => {
+        if (!this.storySystem.hasClue(recordId)) {
+          this.storySystem.addClue(recordId);
+          this.soundSystem?.playMiraMotif();
+          recordLabel.setText("ARCHIVE / RECORD SAVED");
+          this.saveGame();
+        }
+      },
+      visualFn: cont => {
+        cont.add(this.add.rectangle(0, 0, 38, 60, 0x23333e).setStrokeStyle(2, 0x526570));
+        cont.add(this.add.rectangle(0, -6, 28, 30, 0x0b171e).setStrokeStyle(1, 0x73a6b1));
+        cont.add(this.add.rectangle(0, -5, 18, 22, 0xd5cbb5));
+        for (let line = 0; line < 4; line++) {
+          cont.add(this.add.rectangle(-1, -11 + line * 5, 12, 1, 0x747268));
+        }
+        cont.add(this.add.circle(12, 22, 2, 0xd9a441));
+      },
+    });
+    this.interactionSystem.register(this.archiveRecord);
+
     // 2. Sluice Gate Drainage Wheel (Area 2)
     const cfgA2 = puzzleConfig.sluiceBasin;
     this.propSluiceWheel = new InspectableProp(this, cfgA2.valveWheel.x, cfgA2.valveWheel.y, {

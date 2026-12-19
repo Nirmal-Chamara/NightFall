@@ -38,3 +38,21 @@ test("version one saves retain clues and upgrade without changing chapter", () =
   assert.deepEqual(saved.story.clues, ["mira_drawing"]);
   assert.equal(saved.world.pumpStarted, true);
 });
+
+
+test("optional northern record persists alongside Mira's drawing without changing the objective", async () => {
+  const { default: StorySystem } = await import("../src/game/systems/StorySystem.js");
+  const scene = { events: { on() {}, emit() {} } };
+  const story = new StorySystem(scene, {}, {});
+  story.addClue("mira_drawing");
+  story.addClue("northern_maintenance_record");
+  story.addClue("northern_maintenance_record");
+  const saves = new SaveSystem("archive");
+  saves.save({ chapter: 2, currentObjectiveId: "C2_DRAIN_SLUICE", story: story.getStoryState() });
+  const restored = new StorySystem(scene, {}, {});
+  restored.loadStoryState(saves.load().story);
+  assert.equal(restored.hasClue("mira_drawing"), true);
+  assert.equal(restored.hasClue("northern_maintenance_record"), true);
+  assert.equal(restored.getStoryState().clues.length, 2);
+  assert.equal(saves.load().currentObjectiveId, "C2_DRAIN_SLUICE");
+});
