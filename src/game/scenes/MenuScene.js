@@ -212,7 +212,7 @@ export default class MenuScene extends Phaser.Scene {
       this.saveSystem.clear();
     }
 
-    const sceneKey = chapter === 2 ? "Chapter2Scene" : "Chapter1Scene";
+    const sceneKey = chapter === 3 ? "Chapter3Scene" : chapter === 2 ? "Chapter2Scene" : "Chapter1Scene";
 
     this.cameras.main.fadeOut(350, 8, 12, 18);
     this.time.delayedCall(360, () => {

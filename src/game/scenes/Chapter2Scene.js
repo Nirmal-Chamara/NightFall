@@ -1169,7 +1169,7 @@ export default class Chapter2Scene extends Phaser.Scene {
     // Primary Interactive Button: Replay Chapter 2
     this.btnReplayC2 = this.add.rectangle(0, 85, 340, 42, 0x162c3d).setStrokeStyle(2, 0x38bdf8);
     this.btnReplayText = this.add
-      .text(0, 85, "▶ REPLAY CHAPTER 2 [E]", {
+      .text(0, 85, "▶ CONTINUE TO CHAPTER 3 [E]", {
         fontFamily: "monospace",
         fontSize: "13px",
         fontStyle: "bold",
@@ -1188,7 +1188,7 @@ export default class Chapter2Scene extends Phaser.Scene {
       this.btnReplayText.setColor("#38bdf8");
     });
     this.btnReplayC2.on("pointerdown", () => {
-      this.scene.restart({ newGame: true });
+      this.scene.start("Chapter3Scene");
     });
 
     const restartPrompt = this.add
@@ -1287,7 +1287,7 @@ export default class Chapter2Scene extends Phaser.Scene {
         event.code === "Enter"
       ) {
         this.input.keyboard.off("keydown", onCompletionKey);
-        this.scene.restart({ newGame: true });
+        this.scene.start("Chapter3Scene");
       } else if (event.code === "KeyM" || event.key === "m" || event.key === "M") {
         this.input.keyboard.off("keydown", onCompletionKey);
         this.scene.start("MenuScene");
@@ -1456,7 +1456,7 @@ export default class Chapter2Scene extends Phaser.Scene {
         return;
       }
       if (this.completionEKey && Phaser.Input.Keyboard.JustDown(this.completionEKey)) {
-        this.scene.restart({ newGame: true });
+        this.scene.start("Chapter3Scene");
         return;
       }
     }

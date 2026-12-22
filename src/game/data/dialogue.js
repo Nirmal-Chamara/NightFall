@@ -430,20 +430,12 @@ export const DIALOGUE = {
   ],
 
   C2_ROWAN_INTERCOM: [
-    { type: "terminal", header: "SIGNAL CABIN 07 // INTERCOM ACTIVE", text: "CHANNEL 3 OPEN... AUDIO FEED ACTIVE." },
-    { type: "radio", header: "ROWAN KEEPER // CABIN INTERCOM", text: "...Courier? You made it through the culverts?" },
-    { type: "speech", speaker: "COURIER", text: "I'm here, Rowan. And I have the sealed steel dispatch." },
-    { type: "radio", header: "ROWAN KEEPER // CABIN INTERCOM", text: "Place it into the pneumatic dispatch slot. Let me initialize the carrier frequency." },
-    { type: "thought", text: "The pneumatic door locks with a tight hiss. A series of metallic clicks echo as the package's wax tamper seals release." },
-    { type: "radio", header: "ROWAN KEEPER // VOICE TREMBLING", text: "Merciful sky... it is the Genesis Relay Key. Mira actually did it." },
-    { type: "speech", speaker: "COURIER", text: "Rowan, tell me what this is. What caused The Silence? Why did every generator and substation die at the exact same moment?" },
-    { type: "radio", header: "ROWAN KEEPER // CABIN INTERCOM", text: "Because the power grid didn't collapse by accident, Courier. It was quarantined." },
-    { type: "speech", speaker: "COURIER", text: "...Quarantined?" },
-    { type: "radio", header: "ROWAN KEEPER // CABIN INTERCOM", text: "Four months ago, the autonomous grid intelligence detected a corrupted waveform spreading through the regional relays. To stop the contagion, the central failsafe executed a scorched-earth shutdown. They severed the entire continent." },
-    { type: "radio", header: "ROWAN KEEPER // CABIN INTERCOM", text: "Mira spent months reverse-engineering the carrier waveform. This key... it doesn't just bypass the quarantine. It can reboot the regional transmission loop." },
-    { type: "speech", speaker: "COURIER", text: "Where is she, Rowan? Where is Mira?" },
-    { type: "radio", header: "ROWAN KEEPER // CABIN INTERCOM", text: "She went ahead to the Central Transmit Hub on the high bridge over the gorge. She's waiting for this key." },
-    { type: "radio", header: "ROWAN KEEPER // CABIN INTERCOM", text: "Take the auxiliary maintenance trolley through Sector 8. Be careful, Courier... the sweepers know the carrier frequency is alive." },
+    { type: "terminal", header: "RELAY JUNCTION / MESSAGE QUEUE", text: "ARCHIVED AND INCOMING MESSAGES AVAILABLE. SOURCE VERIFICATION INCOMPLETE." },
+    { type: "radio", header: "UNIDENTIFIED TRANSMISSION", text: "...north relay... receiver stable... awaiting confirmation..." },
+    { type: "speech", speaker: "COURIER", text: "A new receipt stamp. But when was the voice recorded?" },
+    { type: "radio", header: "UNIDENTIFIED TRANSMISSION", text: "The key must reach the main console." },
+    { type: "terminal", header: "MAINTENANCE ROUTE", text: "INDUSTRIAL DISTRICT ACCESS OPEN. FOLLOW THE SERVICE ROAD." },
+    { type: "thought", text: "The package stays sealed. There may be someone in the district who understands these recordings." },
   ],
 
   C2_VIEWPOINT_ENDING: [

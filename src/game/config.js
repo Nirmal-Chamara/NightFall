@@ -8,6 +8,8 @@ import MenuScene from "./scenes/MenuScene.js";
 import Chapter1Scene from "./scenes/Chapter1Scene.js";
 import Chapter2Scene from "./scenes/Chapter2Scene.js";
 
+import Chapter3Scene from "./scenes/Chapter3Scene.js";
+
 export const config = {
   type: Phaser.AUTO,
   parent: "game",
@@ -22,5 +24,5 @@ export const config = {
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
-  scene: [BootScene, PreloadScene, MenuScene, Chapter1Scene, Chapter2Scene],
+  scene: [BootScene, PreloadScene, MenuScene, Chapter1Scene, Chapter2Scene, Chapter3Scene],
 };

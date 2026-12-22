@@ -56,3 +56,18 @@ test("optional northern record persists alongside Mira's drawing without changin
   assert.equal(restored.getStoryState().clues.length, 2);
   assert.equal(saves.load().currentObjectiveId, "C2_DRAIN_SLUICE");
 });
+
+
+test("chapter three relay state preserves the cross-chapter clue chain", () => {
+  const saves = new SaveSystem("chapter-three");
+  saves.save({ chapter: 3, checkpoint: { x: 2300, y: 580 }, story: {
+    flags: ["C2_COMPLETE", "C3_RELAY_RESTORED"],
+    clues: ["mira_drawing", "northern_maintenance_record", "evelyn_unusual_transmission"], inventory: ["package_relay_key"],
+  }, world: { route: 1, power: 2, restored: true, niaMet: true, evelynMet: true } });
+  const result = saves.load();
+  assert.equal(result.chapter, 3);
+  assert.equal(result.world.route, 1);
+  assert.equal(result.world.power, 2);
+  assert.equal(result.world.restored, true);
+  assert.equal(result.story.clues.length, 3);
+});
