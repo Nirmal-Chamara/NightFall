@@ -1,6 +1,6 @@
 // Ports are north, east, south, west. Connections must match both ends.
 export const INITIAL_BOARD = [0, 0, 0, 0, 0, 0, 0, 0, 0];
-export const SHAPES = [[0,1],[1,3],[2,3],[0,2],[0,1],[0,2],[0,1],[1,3],[0,3]];
+export const SHAPES = [[0,1],[1,3],[2,3],[0,2],[0,1],[0,2],[0,1],[1,3],[1,3]];
 export function ports(index, rotation) { return SHAPES[index].map(p => (p + rotation) % 4); }
 export function traceCircuit(rotations) {
   const visited = new Set();
@@ -71,3 +71,4 @@ export default class CircuitBoard {
   }
   close() { this.panel?.destroy(); this.panel=null; this.scene.puzzleOpen=false; this.scene.player.setInputEnabled(true); }
 }
+
