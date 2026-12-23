@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { chapter3Gates, chapter3Objective } from "../systems/Chapter3Progress.js";
 import CircuitBoard from "../systems/CircuitBoard.js";
 import { relayFault } from "../systems/RelayPuzzle.js";
 import Player from "../entities/Player.js";
@@ -44,6 +45,7 @@ export default class Chapter3Scene extends Phaser.Scene {
     this.physics.add.existing(ground, true);
     this.player = new Player(this, saved?.chapter === 3 ? saved.checkpoint.x : 160, 580);
     this.physics.add.collider(this.player, ground);
+    this.createProgressGates();
     this.cameras.main.startFollow(this.player, true, 0.08, 0.08);
     this.soundSystem = new SoundSystem(this);
     this.dialogueSystem = new DialogueSystem(this, this.player);
@@ -69,7 +71,7 @@ export default class Chapter3Scene extends Phaser.Scene {
       if (!this.state.restored) this.state.power = (this.state.power + 1) % 3;
       this.refresh();
     });
-    this.prop(1940, "RELAY JUNCTION", "Replace damaged contact", () => {
+    this.prop(1940, "RELAY JUNCTION", "Open circuit patchboard", () => {
       if (this.state.restored || this.state.relayRepaired) {
         this.talk("COURIER", ["The circuit is intact. The aerial and supply controls are next."]); return;
       }
@@ -113,6 +115,31 @@ export default class Chapter3Scene extends Phaser.Scene {
       this.objectiveSystem.destroy(); this.storySystem.destroy(); this.soundSystem.destroy();
     });
   }
+  createProgressGates() {
+    const unlocked = chapter3Gates(this.state);
+    const specs = [
+      { x: 800, label: "COURTYARD GATE / SPEAK TO NIA" },
+      { x: 1510, label: "WORKSHOP / SPEAK TO EVELYN" },
+      { x: 2580, label: "RAILWAY GATE / RESTORE RELAY" },
+    ];
+    this.progressGates = specs.map((spec, index) => {
+      // Full-height collision prevents jumping around a locked room boundary.
+      const barrier = this.add.rectangle(spec.x, 320, 32, 640, 0x25333e).setDepth(4);
+      this.physics.add.existing(barrier, true);
+      this.physics.add.collider(this.player, barrier);
+      const label = this.add.text(spec.x, 300, spec.label, {
+        fontFamily: "monospace", fontSize: "12px", color: "#e4bf80",
+        backgroundColor: "#101b24", padding: { x: 6, y: 6 },
+      }).setOrigin(0.5).setDepth(5);
+      barrier.body.enable = !unlocked[index];
+      barrier.setVisible(!unlocked[index]); label.setVisible(!unlocked[index]);
+      return { barrier, label, x: spec.x };
+    });
+    const firstLocked = this.progressGates.find((gate, index) => !unlocked[index]);
+    if (firstLocked && this.player.x >= firstLocked.x - 32) {
+      this.player.setPosition(firstLocked.x - 70, 580);
+    }
+  }
   buildSettlementDetails() {
     const sections = [
       { x: 500, width: 700, name: "SHELTER COURTYARD", tint: 0x294047 },
@@ -152,8 +179,11 @@ export default class Chapter3Scene extends Phaser.Scene {
       promptText, onInteract, visualFn: cont => {
         if (label.startsWith("NIA") || label.startsWith("EVELYN")) {
           const nia = label.startsWith("NIA");
-          const character = this.add.image(0, 40, "settlement_characters", nia ? "nia" : "evelyn").setOrigin(0.5, 1).setDisplaySize(138, 138);
+          const character = this.add.image(0, 40, "settlement_characters", nia ? "nia" : "evelyn").setOrigin(0.5, 1).setDisplaySize(nia ? 69 : 76, nia ? 69 : 76);
           cont.add(character);
+          this.tweens.add({ targets: character, scaleY: character.scaleY * 1.018,
+            angle: nia ? 0.7 : -0.5, duration: nia ? 1900 : 2600,
+            yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
           return;
         }
         if (this.textures.exists("prop_terminal")) {
@@ -173,7 +203,13 @@ export default class Chapter3Scene extends Phaser.Scene {
   refresh() {
     this.status.setText(`SUPPLY: ${["OFF", "WORKSHOP", "TRANSMITTER"][this.state.power]}\nROUTE: ${["LOCAL LOOP", "ROOF AERIAL", "ARCHIVE"][this.state.route]}\n${this.state.restored ? "REMOTE RESPONSE CONFIRMED" : this.state.relayRepaired ? "CONTACT REPAIRED / AWAITING TEST" : "FAULT / BURNT CONTACT"}`);
     this.lamps.forEach(lamp => lamp.setAlpha(this.state.restored ? 1 : 0.15));
-    this.objectiveSystem.setObjective({ id: "C3_SETTLEMENT", text: !this.state.niaMet ? "Speak to Nia in the settlement." : !this.state.evelynMet ? "Find Evelyn in the radio room." : !this.state.restored ? "Repair and reconnect the settlement relay. Ask Evelyn for guidance." : "Follow the road to the railway yard." });
+    this.objectiveSystem.setObjective({ id: "C3_SETTLEMENT", text: chapter3Objective(this.state) });
+    const unlocked = chapter3Gates(this.state);
+    this.progressGates.forEach((gate, index) => {
+      gate.barrier.body.enable = !unlocked[index];
+      gate.barrier.setVisible(!unlocked[index]);
+      gate.label.setVisible(!unlocked[index]);
+    });
     this.saveGame();
   }
   saveGame() {

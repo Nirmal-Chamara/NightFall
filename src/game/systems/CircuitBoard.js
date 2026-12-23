@@ -36,9 +36,9 @@ export default class CircuitBoard {
     add(scene.add.rectangle(640, 360, 1280, 720, 0x050b12, 0.94).setInteractive());
     const text = (x,y,value,size=18) => add(scene.add.text(x,y,value,{ fontFamily: "monospace", fontSize: `${size}px`, color: "#dce8e7" }));
     text(270, 70, "RELAY PATCHBOARD / RESTORE THE SETTLEMENT", 22);
-    text(270, 112, "Click a tile to rotate it. Connect IN to OUT. Cyan shows the live path.", 14);
-    text(270, 140, "The route must bend through the board. Nothing is consumed; try again freely.", 13);
-    text(380, 220, "IN >"); text(810, 420, "> OUT");
+    text(270, 112, "1. CLICK tiles to rotate.  2. Join touching ends.  3. Press TEST CIRCUIT.", 14);
+    text(270, 140, "Connect the top-left IN to the bottom-right OUT. Unused tiles are allowed.", 13);
+    text(380, 220, "IN >"); text(790, 445, "> OUT");
     this.graphics = add(scene.add.graphics());
     for (let i=0; i<9; i++) {
       const tile = add(scene.add.rectangle(490+i%3*110, 235+Math.floor(i/3)*110, 94, 94, 0x1d3441).setStrokeStyle(2,0x526976).setInteractive({useHandCursor:true}));
@@ -62,6 +62,12 @@ export default class CircuitBoard {
   }
   draw() {
     const live = traceCircuit(this.rotations); const g = this.graphics; g.clear();
+    g.lineStyle(8, 0x65dfce); g.lineBetween(430,235,443,235);
+    g.lineStyle(8,circuitSolved(this.rotations)?0x65dfce:0xe4bd76); g.lineBetween(757,455,785,455);
+    this.feedback.setText(circuitSolved(this.rotations)
+      ? "CONNECTED! Press TEST CIRCUIT to confirm the repair."
+      : live.size === 0 ? "Start at the top-left tile: rotate a connector toward IN on its left."
+      : "Cyan tiles are connected to IN. Join their ends toward the bottom-right OUT.");
     for(let i=0;i<9;i++) {
       const x=490+i%3*110, y=235+Math.floor(i/3)*110;
       g.lineStyle(8,live.has(i)?0x65dfce:0x89959a);
