@@ -1,5 +1,6 @@
 import Phaser from "phaser";
-import { repairRelay, relayFault } from "../systems/RelayPuzzle.js";
+import CircuitBoard from "../systems/CircuitBoard.js";
+import { relayFault } from "../systems/RelayPuzzle.js";
 import Player from "../entities/Player.js";
 import InspectableProp from "../objects/InspectableProp.js";
 import InteractionSystem from "../systems/InteractionSystem.js";
@@ -11,7 +12,16 @@ import SoundSystem from "../systems/SoundSystem.js";
 
 export default class Chapter3Scene extends Phaser.Scene {
   constructor() { super("Chapter3Scene"); }
+  preload() { this.load.image("settlement_characters", "assets/images/settlement_characters.png"); }
   create() {
+    this.puzzleOpen = false;
+    this.circuitBoard = new CircuitBoard(this);
+    const atlas = this.textures.get("settlement_characters");
+    const source = atlas.getSourceImage();
+    if (!atlas.has("nia")) {
+      atlas.add("nia", 0, 0, 0, source.width / 2, source.height);
+      atlas.add("evelyn", 0, source.width / 2, 0, source.width / 2, source.height);
+    }
     this.saveSystem = new SaveSystem();
     const saved = this.saveSystem.load();
     this.state = { niaMet: false, evelynMet: false, route: 0, power: 1, restored: false, relayRepaired: false,
@@ -43,7 +53,7 @@ export default class Chapter3Scene extends Phaser.Scene {
     this.interactionSystem = new InteractionSystem(this, this.player);
     this.add.text(100, 110, "CHAPTER 3 / THE FORGOTTEN DISTRICT", { fontFamily: "monospace", fontSize: "24px", color: "#e2c18a" });
     this.prop(450, "NIA / SETTLEMENT", "Speak to Nia", () => this.talk("NIA", [
-      "People keep saying the railway is going to work again.",
+      "I write their names here so nobody becomes just a missing number. My brother left for the western shelter. We have heard nothing since.",
       "Our radio has been silent for weeks. Evelyn keeps the recordings in the next warehouse.",
     ], () => { this.state.niaMet = true; this.refresh(); }));
     this.prop(1050, "EVELYN / RADIO ROOM", "Speak to Evelyn", () => this.talk("EVELYN", [
@@ -60,9 +70,13 @@ export default class Chapter3Scene extends Phaser.Scene {
       this.refresh();
     });
     this.prop(1940, "RELAY JUNCTION", "Replace damaged contact", () => {
-      const repaired = repairRelay(this.state);
-      this.refresh();
-      this.talk("COURIER", [repaired ? "The contact is seated. Now the transmitter needs power and a route outside." : "The line is live. Turn the supply OFF before touching the contact."]);
+      if (this.state.restored || this.state.relayRepaired) {
+        this.talk("COURIER", ["The circuit is intact. The aerial and supply controls are next."]); return;
+      }
+      if (this.state.power !== 0) {
+        this.talk("COURIER", ["The patchboard is live. I need to isolate the supply first."]); return;
+      }
+      this.circuitBoard.open();
     });
     this.prop(2050, "AERIAL SELECTOR", "Change signal route", () => {
       if (!this.state.restored) this.state.route = (this.state.route + 1) % 3;
@@ -81,7 +95,7 @@ export default class Chapter3Scene extends Phaser.Scene {
       this.state.restored = true;
       this.storySystem.setFlag("C3_RELAY_RESTORED");
       this.refresh();
-      this.talk("NIA", ["That's the first answer we've had in weeks.", "Take our channel to the station. Other shelters might know where our families went."]);
+      this.talk("NIA", ["They answered our question. That is someone listening now, not a voice trapped on tape.", "Take our channel to the station. Other shelters might know where our families went."]);
     });
     this.prop(2920, "RAILWAY ROAD", "Leave for the railway yard", () => {
       if (!this.state.restored || !this.state.niaMet || !this.state.evelynMet) {
@@ -94,6 +108,7 @@ export default class Chapter3Scene extends Phaser.Scene {
     });
     this.refresh();
     this.events.once("shutdown", () => {
+      this.circuitBoard.close();
       this.interactionSystem.destroy(); this.dialogueSystem.destroy();
       this.objectiveSystem.destroy(); this.storySystem.destroy(); this.soundSystem.destroy();
     });
@@ -137,14 +152,8 @@ export default class Chapter3Scene extends Phaser.Scene {
       promptText, onInteract, visualFn: cont => {
         if (label.startsWith("NIA") || label.startsWith("EVELYN")) {
           const nia = label.startsWith("NIA");
-          cont.add(this.add.ellipse(0, 36, 34, 7, 0x050b12, 0.6));
-          cont.add(this.add.rectangle(-7, 21, 8, 28, 0x17242d));
-          cont.add(this.add.rectangle(7, 21, 8, 28, 0x17242d));
-          cont.add(this.add.triangle(0, -1, 0, 34, 34, 34, 17, 0, nia ? 0x426c70 : 0x6a596a));
-          cont.add(this.add.circle(0, -24, 10, 0xb39b84));
-          cont.add(this.add.arc(0, -28, 11, 180, 360, false, nia ? 0x26333b : 0xb4b7b0));
-          cont.add(this.add.rectangle(0, -12, 24, 5, nia ? 0xc7a768 : 0x8a9c91));
-          cont.add(this.add.rectangle(14, 3, 12, 17, 0xd2c6aa));
+          const character = this.add.image(0, 40, "settlement_characters", nia ? "nia" : "evelyn").setOrigin(0.5, 1).setDisplaySize(138, 138);
+          cont.add(character);
           return;
         }
         if (this.textures.exists("prop_terminal")) {
@@ -171,6 +180,7 @@ export default class Chapter3Scene extends Phaser.Scene {
     this.saveSystem.save({ chapter: 3, checkpoint: { x: this.player.x, y: 580 }, story: this.storySystem.getStoryState(), world: this.state, currentObjectiveId: "C3_SETTLEMENT" });
   }
   update(time, delta) {
+    if (this.puzzleOpen) return;
     this.player.update(time, delta); this.interactionSystem.update(); this.dialogueSystem.update();
   }
 }
